@@ -75,55 +75,104 @@ const tagLabel: Record<string, string> = {
 
 const projects = Object.entries(cases) as [CaseId, (typeof cases)[CaseId]][];
 
-/* ---- Custom morphing cursor ---- */
+/* ---- Custom morphing cursor with rolling motion ---- */
 
 type CursorShape = "square" | "circle" | "triangle";
 const SHAPES: CursorShape[] = ["square", "circle", "triangle"];
 const MORPH_DIST = 160;
 const CURSOR_SIZE = 26;
+const ROLL_DEG_PER_PX = 1.8; // rotation speed (degrees per pixel moved)
+const LERP_POS = 0.14;        // position lag (lower = more lag)
+const LERP_ROT = 0.10;        // rotation lag (lower = smoother easing)
 
 function CustomCursor() {
   const ref = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number>(0);
+
+  // Lerped position
+  const targetPos = useRef({ x: -100, y: -100 });
+  const currentPos = useRef({ x: -100, y: -100 });
+
+  // Continuously accumulated rotation (never normalized, so no wrap issues)
+  const targetRot = useRef(0);
+  const currentRot = useRef(0);
+
+  // Shape morphing
   const shapeIdx = useRef(0);
-  const dist = useRef(0);
-  const prev = useRef({ x: 0, y: 0 });
+  const distAcc = useRef(0);
+  const prevMouse = useRef({ x: 0, y: 0 });
+
   const [shape, setShape] = useState<CursorShape>("square");
   const [visible, setVisible] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [isHover, setIsHover] = useState(false);
 
   useEffect(() => {
     if (!window.matchMedia("(pointer: fine)").matches) return;
     setEnabled(true);
 
     const onMove = (e: MouseEvent) => {
-      if (ref.current) {
-        ref.current.style.transform = `translate(${e.clientX - CURSOR_SIZE / 2}px, ${e.clientY - CURSOR_SIZE / 2}px)`;
-      }
-      setVisible(true);
+      const dx = e.clientX - prevMouse.current.x;
+      const dy = e.clientY - prevMouse.current.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
 
-      const dx = e.clientX - prev.current.x;
-      const dy = e.clientY - prev.current.y;
-      dist.current += Math.sqrt(dx * dx + dy * dy);
-      prev.current = { x: e.clientX, y: e.clientY };
+      targetPos.current = {
+        x: e.clientX - CURSOR_SIZE / 2,
+        y: e.clientY - CURSOR_SIZE / 2,
+      };
 
-      if (dist.current >= MORPH_DIST) {
-        dist.current = 0;
+      // Roll clockwise when moving right, counter-clockwise when moving left
+      const dir = dx >= 0 ? 1 : -1;
+      targetRot.current += dist * dir * ROLL_DEG_PER_PX;
+
+      distAcc.current += dist;
+      if (distAcc.current >= MORPH_DIST) {
+        distAcc.current = 0;
         shapeIdx.current = (shapeIdx.current + 1) % SHAPES.length;
         setShape(SHAPES[shapeIdx.current]);
       }
+
+      prevMouse.current = { x: e.clientX, y: e.clientY };
+      setVisible(true);
     };
+
+    // RAF loop: lerp position + rotation every frame
+    const tick = () => {
+      currentPos.current.x += (targetPos.current.x - currentPos.current.x) * LERP_POS;
+      currentPos.current.y += (targetPos.current.y - currentPos.current.y) * LERP_POS;
+      currentRot.current += (targetRot.current - currentRot.current) * LERP_ROT;
+
+      if (ref.current) {
+        ref.current.style.transform =
+          `translate(${currentPos.current.x}px, ${currentPos.current.y}px) ` +
+          `rotate(${currentRot.current}deg)`;
+      }
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
 
     const onLeave = () => setVisible(false);
     const onEnter = () => setVisible(true);
+    const onOver = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      setIsHover(
+        Boolean(el.closest("a, button, input, textarea, select, label, [role='button'], [tabindex]"))
+      );
+    };
 
     document.addEventListener("mousemove", onMove, { passive: true });
     document.addEventListener("mouseleave", onLeave);
     document.addEventListener("mouseenter", onEnter);
+    document.addEventListener("mouseover", onOver);
 
     return () => {
+      cancelAnimationFrame(rafRef.current);
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseleave", onLeave);
       document.removeEventListener("mouseenter", onEnter);
+      document.removeEventListener("mouseover", onOver);
     };
   }, []);
 
@@ -132,7 +181,7 @@ function CustomCursor() {
   return (
     <div
       ref={ref}
-      className={`cursor cursor-${shape}${visible ? " is-visible" : ""}`}
+      className={`cursor cursor-${shape}${visible ? " is-visible" : ""}${isHover ? " is-hover" : ""}`}
       aria-hidden="true"
     />
   );

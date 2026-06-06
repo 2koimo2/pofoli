@@ -36,7 +36,7 @@
 
 * {
   box-sizing: border-box;
-  cursor: none;
+  cursor: none !important;
 }
 
 html {
@@ -146,13 +146,35 @@ h3 {
   opacity: 0;
   will-change: transform;
   mix-blend-mode: difference;
+  /* transform handled by RAF — only clip-path and opacity transition via CSS */
   transition:
-    clip-path 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    clip-path 480ms cubic-bezier(0.34, 1.56, 0.64, 1),
     opacity 250ms ease;
 }
 
 .cursor.is-visible {
   opacity: 1;
+}
+
+/* Click-point indicator — stays fixed at center regardless of shape or rotation */
+.cursor::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #000000;
+  transform: translate(-50%, -50%);
+  transition: background-color 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+/* Interactive element hover — dot turns accent red */
+.cursor.is-hover::after {
+  background: var(--accent);
+  width: 6px;
+  height: 6px;
 }
 
 /*
