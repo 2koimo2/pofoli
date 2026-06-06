@@ -45,7 +45,7 @@ type RootLayoutProps = {
 };
 
 // Set the theme before first paint to avoid a flash of the wrong colors.
-const themeScript = `(function(){var d=document.documentElement;try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.setAttribute('data-theme',t);}catch(e){d.setAttribute('data-theme','light');}try{if('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('reveal-ready');}}catch(e){}})();`;
+const themeScript = `(function(){var d=document.documentElement;try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'){t='dark';}d.setAttribute('data-theme',t);}catch(e){d.setAttribute('data-theme','dark');}})();`;
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
